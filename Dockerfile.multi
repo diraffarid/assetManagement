@@ -1,0 +1,31 @@
+# Build stage for backend dependencies
+FROM node:18-alpine AS backend-builder
+WORKDIR /app
+COPY backend/package*.json ./
+RUN npm ci
+
+# Build stage for frontend dependencies
+FROM node:18-alpine AS frontend-builder
+WORKDIR /app
+COPY frontend/package*.json ./
+RUN npm ci
+
+# Production backend
+FROM node:18-alpine AS backend
+WORKDIR /app
+COPY --from=backend-builder /app/node_modules ./node_modules
+COPY backend/src ./src
+COPY backend/tsconfig.json ./
+COPY backend/ormconfig.ts ./
+RUN npm run build
+EXPOSE 3001
+CMD ["npm", "run", "prod"]
+
+# Production frontend
+FROM node:18-alpine AS frontend
+WORKDIR /app
+COPY --from=frontend-builder /app/node_modules ./node_modules
+COPY frontend ./
+RUN npm run build
+EXPOSE 3000
+CMD ["npm", "start"]
